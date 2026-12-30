@@ -1,4 +1,4 @@
-// Entry point for the Last-Line Deduper.
-// The implementation lives in impl.mjs, imported here so Node does not
-// type-strip the whole program on every run. See README.md for the design.
+// Last-Line Deduper entry point (Node 22).
+// All logic lives in impl.mjs; keeping this file a one-line import means
+// Node type-strips almost nothing on each timed run.
 import "./impl.mjs";
