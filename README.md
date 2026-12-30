@@ -11,8 +11,8 @@ order, byte-exactly, with as little CPU time as possible under Node.js 22.
 
 Design: backward byte walk over the input buffer; lines of at most 2 bytes
 use a direct bitmap, lines up to 7 and 8-15 bytes pack exactly into int32
-keys in open-addressing tables, longer lines use a hash table (full FNV-1a
-up to 128 bytes, sampled chunks beyond) with full byte verification against
+keys in open-addressing tables, longer lines use a hash table (FNV-1a
+full-length) with full byte verification against
 a copied pool. Kept lines are compacted in place from the end of the buffer.
 Tables are lazily allocated and grow past 70% load, so any input size in the
 brief stays correct. `main.ts` only imports `impl.mjs`, so Node does not
