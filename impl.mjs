@@ -5,8 +5,8 @@
 // hash table with full byte verification against a copied pool (the input
 // buffer is compacted in place from the end, so stored offsets would be
 // overwritten). Tables grow by rehashing past 70% load, so any input size
-// stays correct. The 8-15 and long paths live in their own functions so the
-// hot short-line loop stays small.
+// stays correct. The 8-15 path lives in its own function so the hot
+// short-line loop stays small.
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 
 const argvIn = process.argv[2];
@@ -155,32 +155,33 @@ while (end >= 0) {
   } else if (len <= 15) {
     isNew = midSeen(start, len);
   } else {
-  if (!locc) {
-    loff = new Int32Array(lsize); llen = new Int32Array(lsize);
-    lhash = new Int32Array(lsize); locc = new Uint8Array(lsize);
-  }
-  let hash = len | 0;
-  for (let i = start; i < end; i++) hash = Math.imul(hash ^ buf[i], 16777619);
-  let h = hash >>> lshift;
-  while (true) {
-    if (!locc[h]) {
-      if (!pool) pool = Buffer.allocUnsafe(n);
-      locc[h] = 1; llen[h] = len; lhash[h] = hash;
-      buf.copy(pool, poolPos, start, end);
-      loff[h] = poolPos; poolPos += len;
-      if (++longCount > lsize * 0.7) growLong();
-      isNew = true; break;
+    if (!locc) {
+      loff = new Int32Array(lsize); llen = new Int32Array(lsize);
+      lhash = new Int32Array(lsize); locc = new Uint8Array(lsize);
     }
-    if (lhash[h] === hash && llen[h] === len) {
-      const o = loff[h];
-      let eq = true;
-      for (let i = 0; i < len; i++) {
-        if (pool[o + i] !== buf[start + i]) { eq = false; break; }
+    let hash = len | 0;
+    for (let i = start; i < end; i++) hash = Math.imul(hash ^ buf[i], 16777619);
+    let h = hash >>> lshift;
+    while (true) {
+      if (!locc[h]) {
+        if (!pool) pool = Buffer.allocUnsafe(n);
+        locc[h] = 1; llen[h] = len; lhash[h] = hash;
+        buf.copy(pool, poolPos, start, end);
+        loff[h] = poolPos; poolPos += len;
+        if (++longCount > lsize * 0.7) growLong();
+        isNew = true; break;
       }
-      if (eq) { isNew = false; break; }
+      if (lhash[h] === hash && llen[h] === len) {
+        const o = loff[h];
+        let eq = true;
+        for (let i = 0; i < len; i++) {
+          if (pool[o + i] !== buf[start + i]) { eq = false; break; }
+        }
+        if (eq) { isNew = false; break; }
+      }
+      h = (h + 1) & lmask;
     }
-    h = (h + 1) & lmask;
-  }  }
+  }
   if (isNew) {
     dest -= len + 1;
     for (let i = len; i >= 0; i--) buf[dest + i] = buf[start + i];
